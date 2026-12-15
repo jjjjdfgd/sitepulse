@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SitePulse — Multi-API Environment Status Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <h1>🌐 SitePulse</h1>
+        <p class="subtitle">Multi-API Environment Status Dashboard • IP Geolocation + Open-Meteo Weather + Webex Teams</p>
+      </div>
+      <span class="badge">IT26210 • Final Capstone</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Check Target Site Environment (HTTPS REST APIs)</h2>
+      {% if error %}
+      <div class="alert-error"><strong>Error:</strong> {{ error }}</div>
+      {% endif %}
+
+      <form method="POST" class="grid-form" id="sitepulse-form">
+        <div class="field">
+          <label for="ip_address">Target Public IPv4 / IPv6 Address</label>
+          <input id="ip_address" name="ip_address" type="text" value="{{ ip_address }}" placeholder="e.g. 8.8.8.8 or 2606:4700:4700::1111" required />
+          <div class="preset-row">
+            <span>Quick presets:</span>
+            <button type="button" class="chip" onclick="setIp('8.8.8.8')">8.8.8.8 (US)</button>
+            <button type="button" class="chip" onclick="setIp('1.1.1.1')">1.1.1.1 (AU)</button>
+            <button type="button" class="chip" onclick="setIp('208.67.222.222')">208.67.222.222 (Cisco)</button>
+            <button type="button" class="chip" onclick="setIp('2606:4700:4700::1111')">IPv6 Cloudflare</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="engineer_name">Field / Network Engineer</label>
+          <input id="engineer_name" name="engineer_name" type="text" value="{{ engineer_name }}" required />
+          <label class="checkbox-row">
+            <input type="checkbox" name="notify_webex" {% if notify_webex %}checked{% endif %} />
+            <span>Send live status alert to Webex Teams Space</span>
+          </label>
+        </div>
+
+        <div class="actions full-span">
+          <button type="submit" id="check-btn" class="btn-primary">▶ Run Multi-API Site Check</button>
+        </div>
+      </form>
+    </section>
+
+    <div id="toast-container" class="toast-container" aria-live="polite">
+      {% if report %}
+      <div class="toast toast-success" role="status">
+        <div>
+          <div class="toast-title">✅ SitePulse Check Complete ({{ report.total_latency_ms }} ms)</div>
+          <div class="toast-body">
+            Status: <strong>{{ report.readiness.status }} ({{ report.readiness.score }}/100)</strong><br />
+            {% if report.webex.sent %}
+            Webex alert sent to <strong>{{ report.webex.room_name }}</strong> ({{ report.webex.mode.upper() }} • HTTP {{ report.webex.status_code }}).
+            {% else %}
+            Webex notification skipped.
+            {% endif %}
+          </div>
+        </div>
+        <button type="button" class="toast-close" aria-label="Close" onclick="dismissToast(this.parentElement)">&times;</button>
+      </div>
+      {% elif error %}
+      <div class="toast toast-error" role="alert">
+        <div>
+          <div class="toast-title">❌ Site Check Failed</div>
+          <div class="toast-body">{{ error }}</div>
+        </div>
+        <button type="button" class="toast-close" aria-label="Close" onclick="dismissToast(this.parentElement)">&times;</button>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if report %}
+    <section class="card readiness-banner status-{{ report.readiness.status.lower() }}">
+      <div class="readiness-header">
+        <div>
+          <span class="status-pill pill-{{ report.readiness.status.lower() }}">{{ report.readiness.status }}</span>
+          <h2 class="inline-title">Site Provisioning Readiness: {{ report.readiness.score }} / 100</h2>
+          <p class="subtitle">{{ report.readiness.summary }}</p>
+        </div>
+        <div class="latency-pills">
+          <span class="chip">Geo API: {{ report.geo_latency_ms }} ms</span>
+          <span class="chip">Weather API: {{ report.weather_latency_ms }} ms</span>
+          <span class="chip">Total: {{ report.total_latency_ms }} ms</span>
+        </div>
+      </div>
+      <ul class="check-list">
+        {% for chk in report.readiness.checks %}
+        <li>{{ chk }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <h3>📍 API 1: IP Geolocation (<code>{{ report.geo.provider }}</code>)</h3>
+        <div class="kv-grid">
+          <div><span class="k">Target IP</span><span class="v"><code>{{ report.geo.ip }}</code> (IPv{{ report.geo.ip_version }})</span></div>
+          <div><span class="k">Location</span><span class="v">{{ report.geo.city }}, {{ report.geo.region }}, {{ report.geo.country }} ({{ report.geo.country_code }})</span></div>
+          <div><span class="k">Coordinates</span><span class="v"><code>{{ "%.4f"|format(report.geo.latitude) }}, {{ "%.4f"|format(report.geo.longitude) }}</code></span></div>
+          <div><span class="k">ISP / ASN</span><span class="v">{{ report.geo.isp }} (AS{{ report.geo.asn }})</span></div>
+          <div><span class="k">Timezone</span><span class="v"><code>{{ report.geo.timezone }}</code></span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>{{ report.weather.icon }} API 2: Live Site Weather (<code>{{ report.weather.provider }}</code>)</h3>
+        <div class="kv-grid">
+          <div><span class="k">Condition</span><span class="v">{{ report.weather.condition }} (WMO {{ report.weather.weather_code }})</span></div>
+          <div><span class="k">Temperature</span><span class="v">{{ "%.1f"|format(report.weather.temperature_c) }} °C (Feels {{ "%.1f"|format(report.weather.apparent_temp_c) }} °C)</span></div>
+          <div><span class="k">Humidity</span><span class="v">{{ report.weather.humidity_pct }} %</span></div>
+          <div><span class="k">Wind Speed</span><span class="v">{{ "%.1f"|format(report.weather.wind_speed_kmh) }} km/h</span></div>
+          <div><span class="k">Precipitation</span><span class="v">{{ "%.1f"|format(report.weather.precipitation_mm) }} mm</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>💬 API 3: Webex Teams Alert ({{ report.webex.room_name }})</h3>
+      <p class="subtitle">Mode: <strong>{{ report.webex.mode.upper() }}</strong> • HTTP {{ report.webex.status_code }} • Message ID: <code>{{ report.webex.message_id }}</code></p>
+      <pre class="code-box webex-box">{{ report.webex.markdown_message }}</pre>
+    </section>
+
+    <section class="card">
+      <h3>🧾 Live Parsed JSON Payloads (HTTPS Responses)</h3>
+      <div class="two-col">
+        <div>
+          <h4>Geolocation JSON (<code>{{ report.geo.provider }}</code>)</h4>
+          <pre class="code-box">{{ geo_json_pretty }}</pre>
+        </div>
+        <div>
+          <h4>Open-Meteo Weather JSON (<code>{{ report.weather.provider }}</code>)</h4>
+          <pre class="code-box">{{ weather_json_pretty }}</pre>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+  </main>
+
+  <script>
+    function setIp(ip) {
+      document.getElementById("ip_address").value = ip;
+    }
+
+    function dismissToast(el) {
+      if (!el) return;
+      el.classList.add("toast-hide");
+      setTimeout(() => el.remove(), 300);
+    }
+
+    document.querySelectorAll("#toast-container .toast").forEach((toast) => {
+      setTimeout(() => dismissToast(toast), 8000);
+    });
+
+    const form = document.getElementById("sitepulse-form");
+    const btn = document.getElementById("check-btn");
+    const container = document.getElementById("toast-container");
+    if (form && btn && container) {
+      form.addEventListener("submit", () => {
+        btn.disabled = true;
+        btn.textContent = "⏳ Querying Live HTTPS APIs...";
+        const loadingToast = document.createElement("div");
+        loadingToast.className = "toast toast-info";
+        loadingToast.setAttribute("role", "status");
+        loadingToast.innerHTML =
+          '<div><div class="toast-title">⏳ Running Multi-API Site Check...</div>' +
+          '<div class="toast-body">Fetching IP geolocation, live weather, and dispatching Webex alert.</div></div>';
+        container.appendChild(loadingToast);
+      });
+    }
+  </script>
+</body>
+</html>
