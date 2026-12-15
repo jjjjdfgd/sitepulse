@@ -15,7 +15,7 @@
 
 ## Segment 2: How the Project Was Made (~1.5 min)
 - **Talento** *(screen share GitHub repo `jjjjdfgd/sitepulse` & `docs/Agile_Backlog_Kanban.md`)*:
-  > "We followed an Agile Scrum workflow with daily stand-ups in our Webex Teams space. Here is our public GitHub repository and Sprint Kanban board (`SP-101` through `SP-110`), where every feature was tracked, built on feature branches, linted with `flake8`, and verified by automated `pytest` checks before merging to `main`."
+  > "We followed an Agile Scrum workflow with daily stand-ups in our Webex Teams space. Here is our public GitHub repository and Sprint Kanban board (`SP-101` through `SP-110`), where every feature was tracked by module owner, pushed to `main` using a trunk-based workflow, linted with `flake8`, and verified automatically by our `pytest` CI pipeline."
 
 ---
 

@@ -81,7 +81,7 @@ SitePulse follows a modular, layered architecture:
 4. **Domain Logic (`sitepulse/readiness.py`):** Evaluates WMO weather codes, wind speed, precipitation, and ambient temperature against configurable thresholds in `AppConfig`.
 
 ### Development & Version Control
-All code was managed in the public GitHub repository (`https://github.com/jjjjdfgd/sitepulse`). Feature work was isolated on topic branches, reviewed by peers before merging into `main`, and protected by `.gitignore` to prevent committing `.env` credentials. When test decorator collisions occurred in `tests/test_workflow.py` (where two `@patch` decorators targeted `requests.get`), the team resolved the conflict by consolidating into a single ordered `side_effect` mock list.
+All code was managed in the public GitHub repository (`https://github.com/jjjjdfgd/sitepulse`) using a streamlined trunk-based workflow on `main`, with `.gitignore` protecting `.env` credentials and each team member owning dedicated modules tracked in the Agile Sprint Backlog. When test decorator collisions occurred in `tests/test_workflow.py` (where two `@patch` decorators targeted `requests.get`), the team resolved the conflict by consolidating into a single ordered `side_effect` mock list.
 
 ### Testing & CI/CD
 - **Test Plan (`tests/`):** 15 automated unit and integration tests using `pytest` and `unittest.mock` cover IPv4/IPv6 validation, private-IP rejection, `ipwho.is` + `ipapi.co` fallback, Open-Meteo JSON parsing, `READY`/`CAUTION`/`HOLD` scoring, Webex Bearer token headers, and Flask routes (`/`, `/api/check`).
